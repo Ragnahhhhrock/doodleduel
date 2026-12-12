@@ -1,0 +1,9 @@
+{
+  "name": "doodleduel",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "routes": [
+    { "pattern": "doodleduel.me", "custom_domain": true },
+    { "pattern": "www.doodleduel.me", "custom_domain": true }
+  ]
+}
