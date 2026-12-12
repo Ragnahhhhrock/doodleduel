@@ -6,13 +6,13 @@
 <title>Doodle Duel</title>
 <meta name="claude:search" content="Doodle Duel is a Pictionary-style drawing game. The computer sketches a picture stroke by stroke while you race a countdown to guess it, then you draw a given word and the computer tries to guess it. Faster answers score more points. Mobile-first sketchbook look. Similar to Pictionary or Quick, Draw.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
-:root{--paper:#fbf6ea;--grid:#e9dfc6;--ink:#22304f;--soft:#6b7490;--card:#fff;--accent:#ff5a4e;--ok:#2fb36b;--warn:#f5a524;--line:#d9cfb4}
-@media (prefers-color-scheme:dark){:root{--paper:#1b2033;--grid:#252c45;--ink:#eef0f8;--soft:#9aa3c4;--card:#262d47;--accent:#ff7468;--ok:#45cf86;--warn:#ffbb3d;--line:#38405f}}
+:root{--paper:#fbf6ea;--grid:#e9dfc6;--ink:#22304f;--soft:#566080;--card:#fff;--accent:#c93a30;--ok:#2fb36b;--warn:#f5a524;--line:#d9cfb4}
+@media (prefers-color-scheme:dark){:root{--paper:#1b2033;--grid:#252c45;--ink:#eef0f8;--soft:#9aa3c4;--card:#262d47;--accent:#d8493f;--ok:#45cf86;--warn:#ffbb3d;--line:#38405f}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
-body{background:var(--paper) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/100% 28px;color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none}
+body{background:var(--paper) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/100% 28px;color:var(--ink);font:16px/1.4 Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -33,7 +33,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #prompt{min-height:34px;text-align:center;font:26px/1.1 "Caveat Brush",cursive;letter-spacing:2px}
 #prompt .blank{display:inline-block;min-width:.7em;border-bottom:3px solid var(--ink);margin:0 3px;text-align:center;line-height:1.05}
 #prompt .gap{display:inline-block;width:.8em}
-#prompt .tag{font:600 13px system-ui;letter-spacing:0;color:var(--soft);display:block}
+#prompt .tag{font:600 13px Nunito,system-ui;letter-spacing:0;color:var(--soft);display:block}
 #prompt .big{font-size:34px;color:var(--accent)}
 #stage{position:relative;width:min(100%,54vh);margin:0 auto;aspect-ratio:1/1;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:5px 5px 0 var(--ink);overflow:hidden}
 #cv{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
@@ -43,21 +43,21 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .card h2{margin:0;font:34px/1 "Caveat Brush",cursive;letter-spacing:.5px}
 .card p{margin:0;color:#4a5575}
 .card .word{font:44px/1 "Caveat Brush",cursive;color:var(--accent);letter-spacing:1px}
-.pts{font:700 30px/1 system-ui;color:var(--ok)}
+.pts{font:700 30px/1 Nunito,system-ui;color:var(--ok)}
 .pts.bad{color:var(--soft)}
-button.btn{font:700 17px system-ui;border:3px solid var(--ink);background:var(--accent);color:#fff;padding:10px 22px;border-radius:12px;box-shadow:3px 3px 0 var(--ink);cursor:pointer}
+button.btn{font:700 17px Nunito,system-ui;border:3px solid var(--ink);background:var(--accent);color:#fff;padding:10px 22px;border-radius:12px;box-shadow:3px 3px 0 var(--ink);cursor:pointer}
 button.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
 button.alt{background:var(--card);color:var(--ink)}
 #controls{display:flex;gap:8px;align-items:stretch}
 #gform{display:flex;gap:8px;flex:1}
-#gin{flex:1;min-width:0;font:600 18px system-ui;padding:10px 12px;border:3px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink)}
+#gin{flex:1;min-width:0;font:600 18px Nunito,system-ui;padding:10px 12px;border:3px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink)}
 #gin.shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-.tool{font:600 15px system-ui;border:2px solid var(--ink);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 12px;cursor:pointer;flex:1}
+.tool{font:600 15px Nunito,system-ui;border:2px solid var(--ink);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 12px;cursor:pointer;flex:1}
 #bubble{min-height:44px;display:flex;align-items:center;gap:8px;justify-content:center;font-weight:700;font-size:18px;text-align:center}
 #bubble .bot{font-size:26px}
 #feed{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:28px}
-.chip{font:600 14px system-ui;padding:3px 10px;border-radius:99px;background:var(--card);border:1.5px solid var(--line);color:var(--soft);text-decoration:line-through}
+.chip{font:600 14px Nunito,system-ui;padding:3px 10px;border-radius:99px;background:var(--card);border:1.5px solid var(--line);color:var(--soft);text-decoration:line-through}
 #menu,#final{position:fixed;inset:0;z-index:5;background:var(--paper) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/100% 28px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
 #menu.on,#final.on{display:flex}
 #menu h1{margin:0;font:60px/.95 "Caveat Brush",cursive;color:var(--accent);text-shadow:3px 3px 0 var(--ink)}
@@ -65,7 +65,7 @@ button.alt{background:var(--card);color:var(--ink)}
 #menu .how{display:grid;gap:8px;text-align:left;max-width:340px}
 #menu .how div{background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:8px 12px;font-size:15px;color:var(--ink)}
 #final h2{margin:0;font:40px/1 "Caveat Brush",cursive}
-#final .total{font:700 56px/1 system-ui;color:var(--accent)}
+#final .total{font:700 56px/1 Nunito,system-ui;color:var(--accent)}
 #rows{display:grid;gap:4px;width:min(340px,100%);text-align:left;font-size:15px}
 #rows div{display:flex;justify-content:space-between;background:var(--card);border-radius:8px;padding:5px 10px;border:1.5px solid var(--line)}
 </style>
