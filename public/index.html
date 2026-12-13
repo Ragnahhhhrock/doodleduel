@@ -258,7 +258,12 @@ function inkLen(strokes){let L=0;for(const s of strokes)for(let i=1;i<s.length;i
 /* ---------- Sound ---------- */
 let actx=null,muted=false,nbuf=null;
 try{muted=localStorage.getItem('doodleduel-muted')==='1';}catch(e){}
-function ac(){actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();return actx;}
+// iOS: Web Audio defaults to the 'ambient' session, which the silent switch mutes. Ask for 'playback' instead.
+let silentEl=null;
+function iosUnlock(){if(navigator.audioSession){try{navigator.audioSession.type='playback';}catch(e){}return;}
+  if(!silentEl){try{silentEl=new Audio('data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==');silentEl.setAttribute('playsinline','');const p=silentEl.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}}}
+function ac(){if(!actx)iosUnlock();actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running'&&actx.state!=='closed')actx.resume();return actx;}
+['pointerdown','touchend','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(actx&&actx.state!=='running'&&actx.state!=='closed')actx.resume();},{passive:true}));
 function beep(f,d,type,vol,delay,slideTo){if(muted)return;try{const a=ac(),t=a.currentTime+(delay||0),o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+d);g.gain.setValueAtTime(vol||.08,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.02);}catch(e){}}
 function noise(d,freq,q,vol,delay){if(muted)return;try{const a=ac();if(!nbuf){nbuf=a.createBuffer(1,a.sampleRate,a.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1;}
   const t=a.currentTime+(delay||0),s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=nbuf;f.type='bandpass';f.frequency.value=freq;f.Q.value=q||1;
@@ -325,7 +330,7 @@ function musicStart(){if(M.playing)return;try{const a=ac();if(!M.out)mBuild(a);M
   M.crackle=a.createBufferSource();M.crackle.buffer=M.cb;M.crackle.loop=true;const cg=a.createGain();cg.gain.value=.5;M.crackle.connect(cg);cg.connect(M.out);M.crackle.start(t);
   mSched();M.timer=setInterval(mSched,60);}catch(e){M.playing=false;}}
 function musicStop(){if(!M.playing)return;M.playing=false;clearInterval(M.timer);try{const t=actx.currentTime;M.out.gain.cancelScheduledValues(t);M.out.gain.setValueAtTime(M.out.gain.value,t);M.out.gain.linearRampToValueAtTime(0,t+.8);if(M.crackle)M.crackle.stop(t+.85);}catch(e){}M.crackle=null;}
-function musicSync(){(M.want&&musicOn&&!muted&&!document.hidden)?musicStart():musicStop();}
+function musicSync(){if(!document.hidden&&actx&&actx.state!=='running'&&actx.state!=='closed')actx.resume();(M.want&&musicOn&&!muted&&!document.hidden)?musicStart():musicStop();}
 function musicUI(){const b=$('#music');b.classList.toggle('off',!musicOn||muted);b.setAttribute('aria-pressed',String(musicOn&&!muted));}
 document.addEventListener('visibilitychange',musicSync);
 
