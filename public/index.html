@@ -99,6 +99,26 @@ button.alt{background:var(--card);color:var(--ink)}
 .chip{font:600 14px Nunito,system-ui;padding:3px 10px;border-radius:99px;background:var(--card);border:1.5px solid var(--line);color:var(--soft);text-decoration:line-through}
 #menu,#final{position:fixed;inset:0;z-index:5;background:var(--paper) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/100% 28px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;overflow-y:auto;overscroll-behavior:contain}
 #menu.on,#final.on{display:flex}
+#menu,#final{justify-content:flex-start}#menu>:first-child,#final>:first-child{margin-top:auto}#menu>:last-child,#final>:last-child{margin-bottom:auto}
+.board{width:min(340px,100%);background:var(--card);border:3px solid var(--ink);border-radius:14px;box-shadow:5px 5px 0 var(--ink);padding:10px 12px 12px;text-align:left}
+.board h3{margin:0 0 6px;font:26px/1 "Caveat Brush",cursive;color:var(--accent);text-align:center}
+.board ol{list-style:none;margin:0;padding:0;display:grid;gap:3px;counter-reset:r}
+.board li{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:8px;font-weight:700;font-size:15px;counter-increment:r}
+.board li::before{content:counter(r);width:22px;height:22px;flex:0 0 22px;display:grid;place-items:center;border-radius:99px;border:2px solid var(--ink);font:800 12px Nunito,system-ui}
+.board li:nth-child(1)::before{background:#ffd84d;color:#22304f}.board li:nth-child(2)::before{background:#dfe3ee;color:#22304f}.board li:nth-child(3)::before{background:#f0b27a;color:#22304f}
+.board li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board li b{font-variant-numeric:tabular-nums}
+.board li.me{background:var(--accent);color:#fff}
+.board .empty{color:var(--soft);font-size:14px;text-align:center;padding:6px}
+#saveForm{display:flex;flex-direction:column;gap:8px;width:min(340px,100%);align-items:stretch}
+#saveForm label{font-weight:800;color:var(--ink)}
+#saveForm .row{display:flex;gap:6px}
+#nameIn{flex:1;min-width:0;font:700 18px Nunito,system-ui;padding:9px 12px;border:3px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink)}
+#saveMsg{font-size:14px;font-weight:700;color:var(--soft);min-height:1.2em}
+#saveMsg.err{color:var(--accent)}
+#final .btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#final .stats{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#final .stats span{font:800 13px Nunito,system-ui;background:var(--card);border:2px solid var(--ink);border-radius:99px;padding:3px 10px}
 #menu h1{margin:0;font:60px/.95 "Caveat Brush",cursive;color:var(--accent);text-shadow:3px 3px 0 var(--ink)}
 #menu p,#final p{margin:0;max-width:340px;color:var(--soft)}
 #menu .how{display:grid;gap:8px;text-align:left;max-width:340px}
@@ -173,6 +193,7 @@ a.badge30:hover,a.coffee:hover{filter:brightness(1.05)}
   </div>
   <button class="btn" id="startBtn">Start game</button>
   <p id="bestLine"></p>
+  <div class="board" id="menuBoard"><h3>🏆 Top 5</h3><ol id="top5"><li class="empty" style="counter-increment:none">Loading…</li></ol></div>
   <div class="links">
     <a class="coffee" href="https://donate.stripe.com/28E6oz7a97K59Be5asaAw0m" target="_blank" rel="noopener">☕ Buy me a coffee · $5</a>
     <a class="badge30" href="https://30products30days.com" target="_blank" rel="noopener">Part of 30 Products 30 Days</a>
@@ -189,12 +210,19 @@ a.badge30:hover,a.coffee:hover{filter:brightness(1.05)}
   </div>
 </div>
 
-<div id="final">
-  <h2>Game over!</h2>
+<div id="final" role="dialog" aria-labelledby="finalH">
+  <h2 id="finalH">Game over!</h2>
   <div class="total" id="ftotal">0</div>
   <p id="fmsg"></p>
+  <div class="stats" id="fstats"></div>
   <div id="rows"></div>
-  <button class="btn" id="againBtn">Play again</button>
+  <form id="saveForm" autocomplete="off">
+    <label for="nameIn" id="saveLbl">Add your score to the high score table</label>
+    <div class="row"><input id="nameIn" maxlength="12" placeholder="Your name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="btn" type="submit" id="saveBtn" style="padding:8px 16px">Save</button></div>
+    <div id="saveMsg" role="status" aria-live="polite"></div>
+  </form>
+  <div class="board"><h3>🏆 High scores</h3><ol id="topAll"><li class="empty" style="counter-increment:none">Loading…</li></ol></div>
+  <div class="btns"><button class="btn" id="againBtn">Play again</button><button class="btn alt" id="menuBtn">Menu</button></div>
 </div>
 
 <script>
@@ -639,10 +667,56 @@ function showFinal(){
   $('#ftotal').textContent=G.score;
   const s=G.score;
   $('#fmsg').textContent=(s>=4000?'Sketch master! ':s>=2500?'Nice work! ':s>=1000?'Not bad. ':'Keep doodling! ')+(isNew?'New best score!':best?'Best: '+best:'');
+  const solved=G.results.filter(r=>r.ok);
+  const yours=G.results.filter(r=>r.kind==='guess'),bots=G.results.filter(r=>r.kind==='draw');
+  const fast=solved.length?Math.min(...solved.map(r=>+r.secs)):null;
+  $('#fstats').innerHTML='<span>👀 '+yours.filter(r=>r.ok).length+'/'+yours.length+' guessed</span><span>✏️ '+bots.filter(r=>r.ok).length+'/'+bots.length+' drawn</span>'+(fast!==null?'<span>⚡ '+fast+'s fastest</span>':'');
+  prepSave();
   $('#rows').innerHTML=G.results.map(r=>'<div><span>'+(r.kind==='guess'?'👀 ':'✏️ ')+r.word+'</span><span>'+(r.ok?'✅ '+r.secs+'s · +'+r.pts:'✖︎ 0')+'</span></div>').join('');
   $('#final').classList.add('on');
   isNew?(sfx.fanfare(),sfx.record()):sfx.fanfare();
 }
+/* ---------- High score table (Cloudflare Worker + D1) ---------- */
+const API='/api/scores';let lastSaved=null,saved=false;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function renderBoard(el,list,n){
+  if(!list){el.innerHTML='<li class="empty" style="counter-increment:none">High scores unavailable right now</li>';return;}
+  if(!list.length){el.innerHTML='<li class="empty" style="counter-increment:none">No scores yet. Be the first!</li>';return;}
+  el.innerHTML=list.slice(0,n).map(r=>'<li'+(lastSaved&&r.at===lastSaved.at&&r.name===lastSaved.name&&r.score===lastSaved.score?' class="me"':'')+'><span>'+esc(r.name)+'</span><b>'+r.score+'</b></li>').join('');
+}
+let cache=null;
+async function loadScores(){
+  try{const r=await fetch(API+'?n=10',{cache:'no-store'});if(!r.ok)throw 0;cache=(await r.json()).top||[];}catch(e){cache=cache||null;}
+  renderBoard($('#top5'),cache,5);renderBoard($('#topAll'),cache,10);return cache;
+}
+function qualifies(list){return G.score>0&&(!list||list.length<10||G.score>list[list.length-1].score);}
+function prepSave(){
+  saved=false;lastSaved=null;const f=$('#saveForm');f.style.display='none';$('#saveMsg').textContent='';$('#saveMsg').classList.remove('err');
+  $('#saveBtn').disabled=false;$('#nameIn').disabled=false;
+  try{$('#nameIn').value=localStorage.getItem('doodleduel-name')||'';}catch(e){}
+  $('#topAll').innerHTML='<li class="empty" style="counter-increment:none">Loading…</li>';
+  loadScores().then(list=>{
+    if(!qualifies(list)){if(G.score>0&&list){$('#saveLbl').textContent='';}return;}
+    $('#saveLbl').textContent=list&&list.length&&G.score>list[0].score?'🥇 New #1! Add your name to the table':'You made the high score table! Add your name';
+    f.style.display='flex';
+    if(matchMedia('(hover:hover) and (pointer:fine)').matches)$('#nameIn').focus({preventScroll:true});
+  });
+}
+$('#saveForm').onsubmit=async e=>{
+  e.preventDefault();if(saved)return;
+  const name=$('#nameIn').value.trim(),msg=$('#saveMsg');msg.classList.remove('err');
+  if(!name){msg.textContent='Enter a name first';msg.classList.add('err');return;}
+  $('#saveBtn').disabled=true;msg.textContent='Saving…';
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,score:G.score,rounds:G.results.map(x=>x.pts)})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||'Could not save');
+    saved=true;try{localStorage.setItem('doodleduel-name',name);}catch(e){}
+    lastSaved={name:d.top.find(x=>x.at===d.at)?.name||name,score:G.score,at:d.at};
+    cache=d.top;renderBoard($('#topAll'),cache,10);renderBoard($('#top5'),cache,5);
+    msg.textContent='Saved! You\'re #'+d.rank+' all time.';$('#nameIn').disabled=true;sfx.ok();
+  }catch(err){msg.textContent=err.message||'Could not save';msg.classList.add('err');$('#saveBtn').disabled=false;}
+};
 /* ---------- Pause ---------- */
 let pausedAt=0;
 const isPaused=()=>$('#pause').classList.contains('on');
@@ -662,7 +736,7 @@ function quitToMenu(){
   $('#pause').classList.remove('on');
   if(T){T.state='over';T.gen=Math.random();}T=null;
   hideOverlay();hideToast();$('#bubble').innerHTML='';$('#feed').innerHTML='';redraw();
-  M.want=false;musicSync();showBest();$('#menu').classList.add('on');
+  M.want=false;musicSync();showBest();loadScores();$('#menu').classList.add('on');
 }
 $('#pauseBtn').onclick=pause;
 $('#resumeBtn').onclick=resume;
@@ -673,7 +747,8 @@ function showBest(){try{const b=+localStorage.getItem('doodleduel-best')||0;$('#
 
 $('#startBtn').onclick=()=>{try{ac();}catch(e){}sfx.go();newGame();lastSide=0;layout();};
 $('#againBtn').onclick=()=>{sfx.go();newGame();lastSide=0;layout();};
-showBest();
+$('#menuBtn').onclick=()=>{$('#final').classList.remove('on');T=null;redraw();showBest();loadScores();$('#menu').classList.add('on');};
+showBest();loadScores();
 
 fit();requestAnimationFrame(frame);
 window.__dd={M,WORDS,rank,rasterize,G,get T(){return T;},endTurn,beginTurn,submitGuess,newGame,ai,pause,resume,quitToMenu};

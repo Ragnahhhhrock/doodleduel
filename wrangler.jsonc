@@ -1,7 +1,11 @@
 {
   "name": "doodleduel",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public" },
+  "main": "src/worker.js",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "doodleduel-scores", "database_id": "3878cbdc-d674-44bb-ab94-949aa28d3787" }
+  ],
   "routes": [
     { "pattern": "doodleduel.me", "custom_domain": true },
     { "pattern": "www.doodleduel.me", "custom_domain": true }
