@@ -182,10 +182,36 @@ function shuffle(arr){for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.ra
 function inkLen(strokes){let L=0;for(const s of strokes)for(let i=1;i<s.length;i++)L+=Math.hypot(s[i].x-s[i-1].x,s[i].y-s[i-1].y);return L;}
 
 /* ---------- Sound ---------- */
-let actx=null,muted=false;
-function beep(f,d,type,vol,delay){if(muted)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t=actx.currentTime+(delay||0),o=actx.createOscillator(),g=actx.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(vol||.08,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+d);}catch(e){}}
-const sfx={ok(){[523,659,784,1047].forEach((f,i)=>beep(f,.18,'triangle',.09,i*.08));},bad(){beep(180,.25,'sawtooth',.05);},tick(){beep(900,.05,'square',.03);},end(){beep(220,.4,'sawtooth',.06);},wrong(){beep(240,.12,'square',.04);}};
-$('#mute').onclick=()=>{muted=!muted;$('#mute').textContent=muted?'🔇':'🔊';};
+let actx=null,muted=false,nbuf=null;
+try{muted=localStorage.getItem('doodleduel-muted')==='1';}catch(e){}
+function ac(){actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();return actx;}
+function beep(f,d,type,vol,delay,slideTo){if(muted)return;try{const a=ac(),t=a.currentTime+(delay||0),o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+d);g.gain.setValueAtTime(vol||.08,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.02);}catch(e){}}
+function noise(d,freq,q,vol,delay){if(muted)return;try{const a=ac();if(!nbuf){nbuf=a.createBuffer(1,a.sampleRate,a.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1;}
+  const t=a.currentTime+(delay||0),s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=nbuf;f.type='bandpass';f.frequency.value=freq;f.Q.value=q||1;
+  g.gain.setValueAtTime(vol||.05,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(f);f.connect(g);g.connect(a.destination);s.start(t,Math.random()*.5,d+.02);}catch(e){}}
+let lastScratch=0;
+const sfx={
+  ok(){[523,659,784,1047].forEach((f,i)=>beep(f,.18,'triangle',.09,i*.08));},
+  bad(){beep(300,.35,'sawtooth',.05,0,110);},
+  tick(){beep(900,.05,'square',.03);},
+  urgent(){beep(1200,.07,'square',.045);},
+  end(){beep(440,.18,'sawtooth',.05);beep(330,.18,'sawtooth',.05,.18);beep(220,.4,'sawtooth',.06,.36);},
+  wrong(){beep(240,.12,'square',.04);beep(180,.16,'square',.04,.1);},
+  click(){beep(700,.05,'triangle',.05,0,1100);},
+  go(){noise(.3,1800,.8,.05);beep(392,.12,'triangle',.07,.02);beep(587,.2,'triangle',.08,.12);},
+  round(){beep(330,.1,'triangle',.05);beep(494,.14,'triangle',.05,.09);},
+  pop(){beep(500,.07,'sine',.06,0,900);},
+  undo(){beep(600,.1,'triangle',.05,0,300);},
+  clear(){noise(.35,900,.6,.07);beep(500,.3,'triangle',.04,0,120);},
+  scratch(){const n=performance.now();if(n-lastScratch<60)return;lastScratch=n;noise(.07,2600+Math.random()*1400,1.2,.035);},
+  think(){beep(520,.09,'sine',.045);beep(620,.09,'sine',.045,.11);beep(560,.12,'sine',.045,.22);},
+  bot(){beep(660,.1,'square',.035);beep(880,.1,'square',.035,.1);},
+  fanfare(){[523,659,784,1047,784,1047,1319].forEach((f,i)=>beep(f,.22,'triangle',.09,i*.1));},
+  record(){[784,988,1175,1568].forEach((f,i)=>beep(f,.3,'sine',.08,.75+i*.1));}
+};
+$('#mute').textContent=muted?'🔇':'🔊';
+$('#mute').onclick=()=>{muted=!muted;$('#mute').textContent=muted?'🔇':'🔊';try{localStorage.setItem('doodleduel-muted',muted?'1':'0');}catch(e){}if(!muted)sfx.click();};
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.btn,.tool');if(b&&!b.id.match(/^(go|startBtn|againBtn|undo|clear)$/))sfx.click();});
 
 /* ---------- Canvas ---------- */
 const cv=$('#cv'),ctx=cv.getContext('2d');
@@ -210,7 +236,7 @@ function startRound(){
   $('#rn').textContent=G.i+1;$('#sc').textContent=G.score;
   $('#feed').innerHTML='';$('#bubble').innerHTML='';
   setBar(1);$('#timeText').textContent=Math.round(TOTAL_MS/1000);$('#potential').textContent='';
-  buildControls();renderPrompt();
+  buildControls();renderPrompt();if(G.i>0)sfx.round();
   if(T.kind==='guess')T.doodle=buildDoodle(T.word);
   showOverlay(T.kind==='guess'
     ?'<div class="card"><h2>Computer\'s turn</h2><p>It\'s about to sketch something. Guess it before the clock runs out. The sooner, the more points!</p><button class="btn" id="go">Go!</button></div>'
@@ -222,7 +248,7 @@ function beginTurn(){
   hideOverlay();T.state='play';T.t0=performance.now();T.lastGuessAt=T.t0;
   if(T.kind==='guess'){const i=$('#gin');if(i)i.focus({preventScroll:true});}
   else $('#bubble').innerHTML='<span class="bot">🤖</span><span>Waiting for your drawing…</span>';
-  sfx.tick();
+  sfx.go();
 }
 function buildControls(){
   const c=$('#controls');
@@ -231,8 +257,8 @@ function buildControls(){
     $('#gform').onsubmit=e=>{e.preventDefault();const i=$('#gin');const v=i.value;i.value='';submitGuess(v);};
   }else{
     c.innerHTML='<button class="tool" id="undo" type="button">↩︎ Undo</button><button class="tool" id="clear" type="button">🗑 Clear</button><button class="tool" id="giveup" type="button">Give up</button>';
-    $('#undo').onclick=()=>{if(T.state!=='play')return;T.strokes.pop();redraw();};
-    $('#clear').onclick=()=>{if(T.state!=='play')return;T.strokes=[];redraw();};
+    $('#undo').onclick=()=>{if(T.state!=='play')return;T.strokes.pop();sfx.undo();redraw();};
+    $('#clear').onclick=()=>{if(T.state!=='play')return;T.strokes=[];sfx.clear();redraw();};
   }
   $('#giveup').onclick=()=>{if(T&&T.state==='play')endTurn(false,'gaveup');};
 }
@@ -297,13 +323,13 @@ function ptr(e){const r=cv.getBoundingClientRect();return {x:Math.min(1,Math.max
 cv.addEventListener('pointerdown',e=>{
   if(!T||T.kind!=='draw'||T.state!=='play')return;
   e.preventDefault();cv.setPointerCapture(e.pointerId);
-  T.cur=[ptr(e)];T.strokes.push(T.cur);redraw();
+  T.cur=[ptr(e)];T.strokes.push(T.cur);sfx.pop();redraw();
 });
 cv.addEventListener('pointermove',e=>{
   if(!T||!T.cur)return;e.preventDefault();
   const p=ptr(e),l=T.cur[T.cur.length-1];
   if(Math.hypot(p.x-l.x,p.y-l.y)<.003)return;
-  T.cur.push(p);pen('#d6336c',1.25);ctx.beginPath();ctx.moveTo(l.x*S,l.y*S);ctx.lineTo(p.x*S,p.y*S);ctx.stroke();
+  T.cur.push(p);sfx.scratch();pen('#d6336c',1.25);ctx.beginPath();ctx.moveTo(l.x*S,l.y*S);ctx.lineTo(p.x*S,p.y*S);ctx.stroke();
 });
 function endStroke(){if(T&&T.cur){T.cur=null;}}
 cv.addEventListener('pointerup',endStroke);cv.addEventListener('pointercancel',endStroke);
@@ -351,7 +377,7 @@ async function aiGuess(gen){
 function bubble(html){$('#bubble').innerHTML=html;}
 async function computerGuess(){
   const gen=T.gen;T.busy=true;
-  bubble('<span class="bot">🤔</span><span>Hmm, let me think…</span>');
+  bubble('<span class="bot">🤔</span><span>Hmm, let me think…</span>');sfx.think();
   let res;const start=performance.now();
   if(ai.ok&&performance.now()>ai.cool){
     try{res=await aiGuess(gen);ai.fails=0;}
@@ -371,7 +397,7 @@ async function computerGuess(){
   T.busy=false;T.lastGuessAt=performance.now();
   if(res==='unsure'){bubble('<span class="bot">🤖</span><span>Keep going, I can\'t tell yet…</span>');return;}
   if(res.w===T.word.w||T.word.alt.includes(res.w)){bubble('<span class="bot">🤩</span><span>Is it a <u>'+res.w+'</u>?</span>');endTurn(true);return;}
-  T.wrong.push(res.w);sfx.wrong();
+  T.wrong.push(res.w);sfx.bot();
   bubble('<span class="bot">🤖</span><span>Is it a <u>'+res.w+'</u>?</span>');
   const c=document.createElement('span');c.className='chip';c.textContent=res.w;$('#feed').appendChild(c);
 }
@@ -392,8 +418,8 @@ function frame(now){
   T.remain=Math.max(0,TOTAL_MS-(now-T.t0));
   const f=T.remain/TOTAL_MS;setBar(f);
   const sec=Math.ceil(T.remain/1000);
-  if(sec!==lastSec){lastSec=sec;$('#timeText').textContent=sec;if(sec<=5&&sec>0)sfx.tick();$('#potential').textContent='+'+pointsFor(T.remain)+' pts if solved now';renderPrompt();}
-  if(T.kind==='guess')redraw();
+  if(sec!==lastSec){lastSec=sec;$('#timeText').textContent=sec;if(sec<=3&&sec>0)sfx.urgent();else if(sec<=5&&sec>0)sfx.tick();$('#potential').textContent='+'+pointsFor(T.remain)+' pts if solved now';renderPrompt();}
+  if(T.kind==='guess'){const el=now-T.t0;if(T.doodle.plan.some(o=>el>=o.start&&el<o.start+o.dur))sfx.scratch();redraw();}
   else computerTick(now);
   if(T.remain<=0)endTurn(false,'time');
 }
@@ -422,9 +448,10 @@ function showFinal(){
   $('#fmsg').textContent=(s>=4000?'Sketch master! ':s>=2500?'Nice work! ':s>=1000?'Not bad. ':'Keep doodling! ')+(isNew?'New best score!':best?'Best: '+best:'');
   $('#rows').innerHTML=G.results.map(r=>'<div><span>'+(r.kind==='guess'?'👀 ':'✏️ ')+r.word+'</span><span>'+(r.ok?'✅ '+r.secs+'s · +'+r.pts:'✖︎ 0')+'</span></div>').join('');
   $('#final').classList.add('on');
+  isNew?(sfx.fanfare(),sfx.record()):sfx.fanfare();
 }
-$('#startBtn').onclick=()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();}catch(e){}newGame();fit();};
-$('#againBtn').onclick=()=>{newGame();fit();};
+$('#startBtn').onclick=()=>{try{ac();}catch(e){}sfx.go();newGame();fit();};
+$('#againBtn').onclick=()=>{sfx.go();newGame();fit();};
 try{const b=+localStorage.getItem('doodleduel-best')||0;if(b)$('#bestLine').textContent='Best score: '+b;}catch(e){}
 
 fit();requestAnimationFrame(frame);
