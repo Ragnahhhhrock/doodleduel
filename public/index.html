@@ -391,7 +391,7 @@ function buildControls(){
   if(T.kind==='guess'){
     c.innerHTML='<form id="gform" autocomplete="off"><input id="gin" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="Type your guess…">'+(SR?'<button class="tool" id="micBtn" type="button" aria-label="Speak your guess" aria-pressed="false" title="Speak your guess">🎤</button>':'')+'<button class="btn" type="submit" style="padding:8px 16px">Guess</button></form><button class="tool" id="giveup" type="button" style="flex:0 0 auto">Skip</button>';
     $('#gform').onsubmit=e=>{e.preventDefault();const i=$('#gin');const v=i.value;i.value='';submitGuess(v);};
-    if(SR)$('#micBtn').onclick=()=>{if(V.want){voiceOff();setVoicePref(false);}else{setVoicePref(true);if(T&&T.state==='play')voiceOn();else toast('🎤 Voice on','Speak your guesses once the round starts');}};
+    if(SR)$('#micBtn').onclick=micTap;
   }else{
     c.innerHTML='<button class="tool" id="undo" type="button">↩︎ Undo</button><button class="tool" id="clear" type="button">🗑 Clear</button><button class="tool" id="giveup" type="button">Give up</button>';
     $('#undo').onclick=()=>{if(T.state!=='play')return;T.strokes.pop();sfx.undo();redraw();};
@@ -535,6 +535,25 @@ function voiceStart(){
     r.onend=()=>{if(V.rec===r)V.rec=null;if(V.want&&T&&T.state==='play')setTimeout(voiceStart,150);else{V.want=false;voiceUI();}};
     r.start();
   }catch(e){V.want=false;voiceUI();}
+}
+/* Ask the browser for mic permission right away, inside the tap gesture */
+let micGranted=false;
+function askMic(){
+  if(micGranted)return Promise.resolve(true);
+  const md=navigator.mediaDevices;
+  if(!md||!md.getUserMedia)return Promise.resolve(true); // let SpeechRecognition prompt instead
+  return md.getUserMedia({audio:true}).then(s=>{s.getTracks().forEach(t=>t.stop());micGranted=true;return true;})
+    .catch(e=>{const n=e&&e.name;
+      toast('🎤 Microphone blocked',n==='NotFoundError'?'No microphone found':'Allow mic access in your browser settings to speak guesses');
+      return false;});
+}
+function micTap(){
+  if(V.want){voiceOff();setVoicePref(false);return;}
+  askMic().then(ok=>{
+    if(!ok){setVoicePref(false);voiceUI();return;}
+    setVoicePref(true);
+    if(T&&T.state==='play')voiceOn();else toast('🎤 Voice on','Speak your guesses once the round starts');
+  });
 }
 function voiceOff(){V.want=false;const r=V.rec;V.rec=null;if(r){try{r.onend=null;r.abort();}catch(e){}}voiceUI();}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&V.want){voiceOff();}});
