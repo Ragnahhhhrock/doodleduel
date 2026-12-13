@@ -373,7 +373,7 @@ function startRound(){
 }
 function beginTurn(){
   hideOverlay();T.state='play';T.t0=performance.now();T.lastGuessAt=T.t0;
-  if(T.kind==='guess'){const i=$('#gin');if(i)i.focus({preventScroll:true});}
+  if(T.kind==='guess'){const i=$('#gin');if(i&&matchMedia('(hover:hover) and (pointer:fine)').matches)i.focus({preventScroll:true});}
   else $('#bubble').innerHTML='<span class="bot">🤖</span><span>Waiting for your drawing…</span>';
   sfx.go();
 }
