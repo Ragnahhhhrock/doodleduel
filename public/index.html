@@ -56,7 +56,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .brand{font:28px/1 "Caveat Brush",cursive;letter-spacing:.5px;color:var(--accent)}
 #hud{font-weight:600;font-size:14px;color:var(--soft);display:flex;gap:10px;align-items:center}
 #hud b{color:var(--ink)}
-#mute{background:none;border:0;font-size:18px;cursor:pointer;padding:2px 4px}
+#mute,#music{background:none;border:0;font-size:18px;cursor:pointer;padding:2px 4px}
+#music.off{opacity:.35;filter:grayscale(1)}
 #barwrap{height:12px;border-radius:8px;background:var(--line);overflow:hidden;position:relative}
 #bar{position:absolute;inset:0;transform-origin:left;background:var(--ok);transition:background .3s}
 #timeRow{display:flex;justify-content:space-between;align-items:baseline;font-weight:700}
@@ -127,7 +128,7 @@ a.badge30:hover,a.coffee:hover{filter:brightness(1.05)}
 
 <header>
   <div class="brand">Doodle Duel</div>
-  <div id="hud"><span>Round <b id="rn">1</b>/6</span><span><b id="sc">0</b> pts</span><button id="mute" aria-label="Toggle sound">🔊</button></div>
+  <div id="hud"><span>Round <b id="rn">1</b>/6</span><span><b id="sc">0</b> pts</span><button id="music" aria-label="Toggle music" title="Music">🎵</button><button id="mute" aria-label="Toggle sound">🔊</button></div>
 </header>
 <div id="barwrap"><div id="bar"></div></div>
 <div id="timeRow"><span id="timeText">50</span><span id="potential"></span></div>
@@ -276,8 +277,55 @@ const sfx={
   fanfare(){[523,659,784,1047,784,1047,1319].forEach((f,i)=>beep(f,.22,'triangle',.09,i*.1));},
   record(){[784,988,1175,1568].forEach((f,i)=>beep(f,.3,'sine',.08,.75+i*.1));}
 };
-$('#mute').textContent=muted?'🔇':'🔊';
-$('#mute').onclick=()=>{muted=!muted;$('#mute').textContent=muted?'🔇':'🔊';try{localStorage.setItem('doodleduel-muted',muted?'1':'0');}catch(e){}if(!muted)sfx.click();};
+/* ---------- Lo-fi background music (generated live, no audio files) ---------- */
+let musicOn=true;try{musicOn=localStorage.getItem('doodleduel-music')!=='0';}catch(e){}
+const MUSIC_VOL=.2,BPM=74;
+const M={want:false,playing:false,timer:null,step:0,next:0,out:null,bus:null,drums:null,wow:null,crackle:null,nb:null,cb:null};
+// Rootless jazz voicings: Dm9 - G13 - Cmaj9 - Am9 (ii-V-I-vi)
+const PROG=[{root:38,v:[53,57,60,64]},{root:43,v:[53,57,59,64]},{root:36,v:[52,55,59,62]},{root:45,v:[55,59,60,64]}];
+const PENTA=[69,72,74,76,79,81,84];
+const mf=m=>440*Math.pow(2,(m-69)/12);
+function mBuild(a){
+  M.out=a.createGain();M.out.gain.value=0;M.out.connect(a.destination);
+  const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1900;lp.Q.value=.5;lp.connect(M.out);
+  M.bus=a.createGain();M.bus.connect(lp);
+  const dlp=a.createBiquadFilter();dlp.type='lowpass';dlp.frequency.value=5200;dlp.connect(M.out);
+  M.drums=a.createGain();M.drums.connect(dlp);
+  // tape wow: slow pitch wobble shared by all melodic voices
+  const lfo=a.createOscillator();lfo.frequency.value=.45;M.wow=a.createGain();M.wow.gain.value=9;lfo.connect(M.wow);lfo.start();
+  const n=a.sampleRate;M.nb=a.createBuffer(1,n,n);const c=M.nb.getChannelData(0);for(let i=0;i<n;i++)c[i]=Math.random()*2-1;
+  // vinyl crackle: faint hiss with random pops
+  M.cb=a.createBuffer(1,n*3,n);const d=M.cb.getChannelData(0);for(let i=0;i<d.length;i++){d[i]=(Math.random()*2-1)*.006;if(Math.random()<.00035)d[i]=(Math.random()*2-1)*.55;}
+}
+function mVoice(midi,t,dur,vol,types){const a=actx,g=a.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(vol*.45,t+.35);g.gain.exponentialRampToValueAtTime(.0001,t+dur);g.connect(M.bus);
+  (types||[['sine',0],['triangle',7]]).forEach(([ty,det])=>{const o=a.createOscillator();o.type=ty;o.frequency.value=mf(midi);o.detune.value=det;M.wow.connect(o.detune);o.connect(g);o.start(t);o.stop(t+dur+.05);});}
+function mNoise(t,dur,type,freq,q,vol){const a=actx,s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=M.nb;f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f);f.connect(g);g.connect(M.drums);s.start(t,Math.random()*.5,dur+.02);}
+function mKick(t,v){const a=actx,o=a.createOscillator(),g=a.createGain();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.32);o.connect(g);g.connect(M.drums);o.start(t);o.stop(t+.35);}
+function mStep(s,bar,t,e){
+  const ch=PROG[bar];
+  if(s===0){ch.v.forEach((m,i)=>mVoice(m,t+i*.012,e*8.4,.075));mVoice(ch.root,t,e*3,.22,[['sine',0]]);}
+  if(s===5&&Math.random()<.6)mVoice(ch.root+(Math.random()<.5?12:7),t,e*1.6,.16,[['sine',0]]);
+  if(s===6&&Math.random()<.3)ch.v.slice(1).forEach(m=>mVoice(m,t,e*2,.04));
+  if(s===0||s===5||(s===3&&Math.random()<.4))mKick(t,s===0?.55:.42);
+  if(s===2||s===6){mNoise(t,.2,'bandpass',1700,.7,.2);mNoise(t,.09,'highpass',4000,.5,.05);}
+  if(Math.random()>.08)mNoise(t,.045,'highpass',7500,.6,s%2?.035:.06);
+  if(s!==0&&Math.random()<.2)mVoice(PENTA[Math.floor(Math.random()*PENTA.length)],t,e*2.2,.05,[['sine',0],['sine',1200]]);
+}
+function mSched(){if(!M.playing)return;const a=actx,e=60/BPM/2;
+  if(M.next<a.currentTime)M.next=a.currentTime+.05; // recover after a stall
+  while(M.next<a.currentTime+.3){const s=M.step%8,bar=Math.floor(M.step/8)%4;mStep(s,bar,M.next+(s%2?e*.2:0),e);M.step++;M.next+=e;}}
+function musicStart(){if(M.playing)return;try{const a=ac();if(!M.out)mBuild(a);M.playing=true;M.step=0;M.next=a.currentTime+.12;const t=a.currentTime;
+  M.out.gain.cancelScheduledValues(t);M.out.gain.setValueAtTime(M.out.gain.value,t);M.out.gain.linearRampToValueAtTime(MUSIC_VOL,t+1.8);
+  M.crackle=a.createBufferSource();M.crackle.buffer=M.cb;M.crackle.loop=true;const cg=a.createGain();cg.gain.value=.5;M.crackle.connect(cg);cg.connect(M.out);M.crackle.start(t);
+  mSched();M.timer=setInterval(mSched,60);}catch(e){M.playing=false;}}
+function musicStop(){if(!M.playing)return;M.playing=false;clearInterval(M.timer);try{const t=actx.currentTime;M.out.gain.cancelScheduledValues(t);M.out.gain.setValueAtTime(M.out.gain.value,t);M.out.gain.linearRampToValueAtTime(0,t+.8);if(M.crackle)M.crackle.stop(t+.85);}catch(e){}M.crackle=null;}
+function musicSync(){(M.want&&musicOn&&!muted&&!document.hidden)?musicStart():musicStop();}
+function musicUI(){const b=$('#music');b.classList.toggle('off',!musicOn||muted);b.setAttribute('aria-pressed',String(musicOn&&!muted));}
+document.addEventListener('visibilitychange',musicSync);
+
+$('#mute').textContent=muted?'🔇':'🔊';musicUI();
+$('#mute').onclick=()=>{muted=!muted;$('#mute').textContent=muted?'🔇':'🔊';try{localStorage.setItem('doodleduel-muted',muted?'1':'0');}catch(e){}if(!muted)sfx.click();musicUI();musicSync();};
+$('#music').onclick=()=>{if(muted){muted=false;$('#mute').textContent='🔊';try{localStorage.setItem('doodleduel-muted','0');}catch(e){}musicOn=true;}else musicOn=!musicOn;try{localStorage.setItem('doodleduel-music',musicOn?'1':'0');}catch(e){}musicUI();musicSync();};
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.btn,.tool');if(b&&!b.id.match(/^(go|startBtn|againBtn|undo|clear)$/))sfx.click();});
 
 /* ---------- Canvas ---------- */
@@ -295,6 +343,7 @@ function newGame(){
   G.rounds=words.map((w,i)=>({word:w,kind:i%2===0?'guess':'draw'}));
   G.i=0;G.score=0;G.results=[];
   $('#menu').classList.remove('on');$('#final').classList.remove('on');
+  M.want=true;musicSync();
   startRound();
 }
 function startRound(){
@@ -507,7 +556,7 @@ function endTurn(success,why){
   $('#next').onclick=()=>{G.i++;if(G.i>=ROUNDS)showFinal();else startRound();};
 }
 function showFinal(){
-  hideOverlay();
+  hideOverlay();M.want=false;musicSync();
   let best=0;try{best=+localStorage.getItem('doodleduel-best')||0;}catch(e){}
   const isNew=G.score>best;if(isNew){try{localStorage.setItem('doodleduel-best',String(G.score));}catch(e){}}
   $('#ftotal').textContent=G.score;
@@ -522,7 +571,7 @@ $('#againBtn').onclick=()=>{sfx.go();newGame();fit();};
 try{const b=+localStorage.getItem('doodleduel-best')||0;if(b)$('#bestLine').textContent='Best score: '+b;}catch(e){}
 
 fit();requestAnimationFrame(frame);
-window.__dd={WORDS,rank,rasterize,G,get T(){return T;},endTurn,beginTurn,submitGuess,newGame,ai};
+window.__dd={M,WORDS,rank,rasterize,G,get T(){return T;},endTurn,beginTurn,submitGuess,newGame,ai};
 })();
 </script>
 </body>
