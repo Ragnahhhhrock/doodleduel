@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Doodle Duel – Pictionary against the computer</title>
 <meta name="description" content="Pictionary against the computer. It doodles, you guess against the clock, then you draw and it guesses. Free in your browser, no sign-up.">
 <link rel="canonical" href="https://doodleduel.me/">
@@ -43,16 +43,16 @@
 :root{--paper:#fbf6ea;--grid:#e9dfc6;--ink:#22304f;--soft:#566080;--card:#fff;--accent:#c93a30;--ok:#2fb36b;--warn:#f5a524;--line:#d9cfb4}
 @media (prefers-color-scheme:dark){:root{--paper:#1b2033;--grid:#252c45;--ink:#eef0f8;--soft:#9aa3c4;--card:#262d47;--accent:#d8493f;--ok:#45cf86;--warn:#ffbb3d;--line:#38405f}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
-body{background:var(--paper) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/100% 28px;color:var(--ink);font:16px/1.4 Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none}
+body{background:var(--paper) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/100% 28px;color:var(--ink);font:16px/1.4 Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none;position:fixed;inset:0;width:100%}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="app">
 <style>
-#app{max-width:560px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));min-height:100%;display:flex;flex-direction:column;gap:8px}
+#app{max-width:560px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));height:var(--vh,100%);overflow:hidden;display:flex;flex-direction:column;gap:8px}
 header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .brand{font:28px/1 "Caveat Brush",cursive;letter-spacing:.5px;color:var(--accent)}
 #hud{font-weight:600;font-size:14px;color:var(--soft);display:flex;gap:10px;align-items:center}
@@ -69,7 +69,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #prompt .gap{display:inline-block;width:.8em}
 #prompt .tag{font:600 13px Nunito,system-ui;letter-spacing:0;color:var(--soft);display:block}
 #prompt .big{font-size:34px;color:var(--accent)}
-#stage{position:relative;width:min(100%,54vh);margin:0 auto;aspect-ratio:1/1;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:5px 5px 0 var(--ink);overflow:hidden}
+#stage{position:relative;flex:0 0 auto;width:min(100%,54vh);margin:0 auto;aspect-ratio:1/1;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:5px 5px 0 var(--ink);overflow:hidden}
 #cv{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
 #overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(251,246,234,.88);text-align:center;color:#22304f}
 #overlay.on{display:flex}
@@ -100,7 +100,7 @@ button.alt{background:var(--card);color:var(--ink)}
 #bubble .bot{font-size:26px}
 #feed{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:28px}
 .chip{font:600 14px Nunito,system-ui;padding:3px 10px;border-radius:99px;background:var(--card);border:1.5px solid var(--line);color:var(--soft);text-decoration:line-through}
-#menu,#final{position:fixed;inset:0;z-index:5;background:var(--paper) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/100% 28px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+#menu,#final{position:fixed;inset:0;z-index:5;background:var(--paper) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/100% 28px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;overflow-y:auto;overscroll-behavior:contain}
 #menu.on,#final.on{display:flex}
 #menu h1{margin:0;font:60px/.95 "Caveat Brush",cursive;color:var(--accent);text-shadow:3px 3px 0 var(--ink)}
 #menu p,#final p{margin:0;max-width:340px;color:var(--soft)}
@@ -352,7 +352,33 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 const cv=$('#cv'),ctx=cv.getContext('2d');
 let S=300;
 function fit(){const r=cv.getBoundingClientRect();if(!r.width)return;const d=Math.min(window.devicePixelRatio||1,2);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);S=r.width;ctx.setTransform(d,0,0,d,0,0);redraw();}
-window.addEventListener('resize',fit);
+/* Lock the play screen: size the square board to whatever space is left so nothing ever scrolls */
+const app=$('#app'),stage=$('#stage');let lastSide=0;
+function layout(){
+  const vv=window.visualViewport,h=vv?vv.height:window.innerHeight;
+  document.documentElement.style.setProperty('--vh',h+'px');
+  const cs=getComputedStyle(app),gap=parseFloat(cs.rowGap)||8;
+  let used=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom),n=0;
+  for(const el of app.children){if(el===stage||el.tagName==='STYLE'||getComputedStyle(el).display==='none')continue;used+=el.offsetHeight;n++;}
+  used+=gap*n;
+  const w=app.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  const side=Math.max(120,Math.floor(Math.min(w,h-used-6)));
+  if(side!==lastSide){lastSide=side;stage.style.width=stage.style.height=side+'px';fit();}
+  if(window.scrollY||document.documentElement.scrollTop)window.scrollTo(0,0);
+}
+window.addEventListener('resize',layout);
+window.addEventListener('orientationchange',()=>setTimeout(layout,250));
+if(window.visualViewport){visualViewport.addEventListener('resize',layout);visualViewport.addEventListener('scroll',()=>window.scrollTo(0,0));}
+if(window.ResizeObserver){const ro=new ResizeObserver(()=>layout());for(const el of app.children)if(el!==stage&&el.tagName!=='STYLE')ro.observe(el);}
+requestAnimationFrame(layout);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(layout);
+
+/* No zooming: pinch, double-tap, Safari gestures, ctrl+wheel, ctrl +/- */
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault();},{passive:false});
+let lastTap=0;document.addEventListener('touchend',e=>{const t=Date.now();if(t-lastTap<300&&!(e.target.closest&&e.target.closest('input,textarea,button,a')))e.preventDefault();lastTap=t;},{passive:false});
+window.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault();},{passive:false});
+window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','=','-','_','0'].includes(e.key))e.preventDefault();});
 
 /* ---------- Game state ---------- */
 const G={i:0,score:0,rounds:[],results:[],turn:null};
@@ -664,8 +690,8 @@ function showFinal(){
   $('#final').classList.add('on');
   isNew?(sfx.fanfare(),sfx.record()):sfx.fanfare();
 }
-$('#startBtn').onclick=()=>{try{ac();}catch(e){}sfx.go();newGame();fit();};
-$('#againBtn').onclick=()=>{sfx.go();newGame();fit();};
+$('#startBtn').onclick=()=>{try{ac();}catch(e){}sfx.go();newGame();lastSide=0;layout();};
+$('#againBtn').onclick=()=>{sfx.go();newGame();lastSide=0;layout();};
 try{const b=+localStorage.getItem('doodleduel-best')||0;if(b)$('#bestLine').textContent='Best score: '+b;}catch(e){}
 
 fit();requestAnimationFrame(frame);
