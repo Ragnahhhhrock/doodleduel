@@ -88,6 +88,10 @@ button.alt{background:var(--card);color:var(--ink)}
 #gin.shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .tool{font:600 15px Nunito,system-ui;border:2px solid var(--ink);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 12px;cursor:pointer;flex:1}
+#toast{position:absolute;left:50%;top:14px;z-index:5;transform:translate(-50%,-12px) scale(.9);opacity:0;pointer-events:none;max-width:88%;background:var(--accent);color:#fff;border:3px solid var(--ink);border-radius:12px;box-shadow:3px 3px 0 var(--ink);padding:6px 14px;font:800 16px/1.25 Nunito,system-ui;text-align:center;transition:opacity .18s,transform .18s}
+#toast.on{opacity:1;transform:translate(-50%,0) scale(1)}
+#toast small{display:block;font-weight:700;font-size:14px;opacity:.95}
+#toast.bot{background:var(--card);color:var(--ink)}
 #bubble{min-height:44px;display:flex;align-items:center;gap:8px;justify-content:center;font-weight:700;font-size:18px;text-align:center}
 #bubble .bot{font-size:26px}
 #feed{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:28px}
@@ -138,7 +142,7 @@ a.badge30:hover,a.coffee:hover{filter:brightness(1.05)}
 <div id="barwrap"><div id="bar"></div></div>
 <div id="timeRow"><span id="timeText">50</span><span id="potential"></span></div>
 <div id="prompt"></div>
-<div id="stage"><canvas id="cv"></canvas><div id="overlay"></div></div>
+<div id="stage"><canvas id="cv"></canvas><div id="toast" role="status" aria-live="polite"></div><div id="overlay"></div></div>
 <div id="bubble"></div>
 <div id="controls"></div>
 <div id="feed"></div>
@@ -362,7 +366,7 @@ function startRound(){
   const r=G.rounds[G.i];
   T={kind:r.kind,word:r.word,state:'ready',t0:0,remain:TOTAL_MS,wrong:[],strokes:[],cur:null,doodle:null,lastGuessAt:0,lastSig:'',busy:false,gen:Math.random()};
   $('#rn').textContent=G.i+1;$('#sc').textContent=G.score;
-  $('#feed').innerHTML='';$('#bubble').innerHTML='';
+  $('#feed').innerHTML='';$('#bubble').innerHTML='';hideToast();
   setBar(1);$('#timeText').textContent=Math.round(TOTAL_MS/1000);$('#potential').textContent='';
   buildControls();renderPrompt();if(G.i>0)sfx.round();
   if(T.kind==='guess')T.doodle=buildDoodle(T.word);
@@ -465,11 +469,26 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 document.addEventListener('selectstart',e=>{if(!(e.target.closest&&e.target.closest('input,textarea')))e.preventDefault();});
 
+/* ---------- Wrong-guess toast ---------- */
+const CHEER=['Keep trying!','So close, have another go!','Don\'t give up!','Look again, you\'ve got this!','Try another word!','Keep going, it\'ll click!'];
+const BOTCHEER=['Keep trying, robot!','Not quite, try again bot!','Keep at it, it\'ll get there!'];
+let toastT=0;
+function toast(head,sub,bot){
+  const t=$('#toast');if(!t)return;
+  t.innerHTML='';const h=document.createElement('span');h.textContent=head;t.appendChild(h);
+  if(sub){const s=document.createElement('small');s.textContent=sub;t.appendChild(s);}
+  t.classList.toggle('bot',!!bot);t.classList.remove('on');void t.offsetWidth;t.classList.add('on');
+  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1800);
+}
+function hideToast(){clearTimeout(toastT);const t=$('#toast');if(t)t.classList.remove('on');}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
 /* ---------- Guessing (player) ---------- */
 function submitGuess(text){
   if(!T||T.kind!=='guess'||T.state!=='play'||!clean(text))return;
   if(matches(text,T.word)){endTurn(true);return;}
   sfx.wrong();T.wrong.push(clean(text));
+  toast('✖ Nope, not "'+clean(text)+'"',pick(CHEER));
   const f=$('#feed');const c=document.createElement('span');c.className='chip';c.textContent=clean(text);f.appendChild(c);
   const i=$('#gin');i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');
   try{navigator.vibrate&&navigator.vibrate(40);}catch(e){}
@@ -528,6 +547,7 @@ async function computerGuess(){
   if(res==='unsure'){bubble('<span class="bot">🤖</span><span>Keep going, I can\'t tell yet…</span>');return;}
   if(res.w===T.word.w||T.word.alt.includes(res.w)){bubble('<span class="bot">🤩</span><span>Is it a <u>'+res.w+'</u>?</span>');endTurn(true);return;}
   T.wrong.push(res.w);sfx.bot();
+  toast('✖ Wrong, it\'s not a '+res.w,pick(BOTCHEER),true);
   bubble('<span class="bot">🤖</span><span>Is it a <u>'+res.w+'</u>?</span>');
   const c=document.createElement('span');c.className='chip';c.textContent=res.w;$('#feed').appendChild(c);
 }
@@ -554,7 +574,7 @@ function frame(now){
   if(T.remain<=0)endTurn(false,'time');
 }
 function pointsFor(rem){return Math.round(50+950*rem/TOTAL_MS);}
-function endTurn(success,why){
+function endTurn(success,why){hideToast();
   if(!T||T.state!=='play')return;
   T.state='over';T.cur=null;
   const secs=((TOTAL_MS-T.remain)/1000).toFixed(1);
