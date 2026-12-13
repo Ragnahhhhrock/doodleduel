@@ -109,6 +109,10 @@ button.alt{background:var(--card);color:var(--ink)}
 .s1 path{animation:dd1 10s ease-in-out infinite}.s2 path{animation:dd2 10s ease-in-out infinite}
 .s1 .gchip{animation:dc1 10s infinite}.s2 .gchip{animation:dc2 10s infinite}
 .s1{animation:da1 10s infinite}.s2{animation:da2 10s infinite}}
+.step .gif{display:none}
+.step .gif img{display:block;width:100%;height:auto}
+@media (prefers-reduced-motion:no-preference) and (max-width:699px),(prefers-reduced-motion:no-preference) and (hover:none){
+.step .gif{display:block}.step svg,.step .gchip{display:none}}
 @keyframes dd1{0%,4%{stroke-dashoffset:1}30%,100%{stroke-dashoffset:0}}
 @keyframes dd2{0%,54%{stroke-dashoffset:1}80%,100%{stroke-dashoffset:0}}
 @keyframes dc1{0%,32%{opacity:0;transform:scale(.6)}36%,100%{opacity:1;transform:none}}
@@ -146,11 +150,13 @@ a.badge30:hover,a.coffee:hover{filter:brightness(1.05)}
     <div class="step s1">
       <svg viewBox="0 4 200 122" aria-hidden="true"><path pathLength="1" d="M50 118H150V70H50Z M40 74L100 30L160 74 M88 118V92H112V118 M62 82H80V98H62Z"/></svg>
       <span class="gchip">house <i>✓ +85</i></span>
+      <picture class="gif"><source srcset="/how-1-dark.gif" media="(prefers-color-scheme:dark)"><img src="/how-1-light.gif" width="173" height="112" alt=""></picture>
       <p><b>1 · Computer draws</b>Type your guess. Faster means more points.</p>
     </div>
     <div class="step s2">
       <svg viewBox="0 4 200 122" aria-hidden="true"><path pathLength="1" d="M100 40a25 25 0 1 0 .1 0Z M100 30V12 M100 100V118 M65 65H47 M135 65H153 M91 58v3 M109 58v3 M88 74q12 10 24 0"/></svg>
       <span class="gchip">“A sun?” <i>✓</i></span>
+      <picture class="gif"><source srcset="/how-2-dark.gif" media="(prefers-color-scheme:dark)"><img src="/how-2-light.gif" width="173" height="112" alt=""></picture>
       <p><b>2 · You draw</b>The computer races to guess your sketch.</p>
     </div>
   </div>
