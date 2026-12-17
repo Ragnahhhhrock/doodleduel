@@ -179,11 +179,12 @@ a.badge30:hover,a.coffee:hover{filter:brightness(1.05)}
 <div id="barwrap"><div id="bar"></div></div>
 <div id="timeRow"><span id="timeText">50</span><span id="potential"></span></div>
 <div id="prompt"></div>
-<div id="stage"><canvas id="cv"></canvas><div id="toast" role="status" aria-live="polite"></div><div id="overlay"></div></div><canvas id="confetti" aria-hidden="true"></canvas><div id="yay" aria-hidden="true"><span>Y</span><span>A</span><span>Y</span><span>!</span></div>
+<div id="stage"><canvas id="cv"></canvas><div id="toast" role="status" aria-live="polite"></div><div id="overlay"></div></div>
 <div id="bubble"></div>
 <div id="controls"></div>
 <div id="feed"></div>
 </div>
+<canvas id="confetti" aria-hidden="true"></canvas><div id="yay" aria-hidden="true"><span>Y</span><span>A</span><span>Y</span><span>!</span></div>
 
 <div id="menu" class="on">
   <h1>Doodle<br>Duel</h1>
@@ -410,7 +411,7 @@ function layout(){
   document.documentElement.style.setProperty('--vh',h+'px');
   const cs=getComputedStyle(app),gap=parseFloat(cs.rowGap)||8;
   let used=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom),n=0;
-  for(const el of app.children){if(el===stage||el.tagName==='STYLE'||getComputedStyle(el).display==='none')continue;used+=el.offsetHeight;n++;}
+  for(const el of app.children){const st=getComputedStyle(el);if(el===stage||el.tagName==='STYLE'||st.display==='none'||st.position==='fixed'||st.position==='absolute')continue;used+=el.offsetHeight;n++;}
   used+=gap*n;
   const w=app.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
   const side=Math.max(120,Math.floor(Math.min(w,h-used-6)));
