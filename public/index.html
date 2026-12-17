@@ -160,6 +160,7 @@ a.badge30:hover,a.coffee:hover{filter:brightness(1.05)}
 #pause .pcard{display:flex;flex-direction:column;gap:12px;align-items:stretch;width:min(300px,100%);background:var(--card);color:var(--ink);border:3px solid var(--ink);border-radius:14px;box-shadow:5px 5px 0 var(--ink);padding:22px;text-align:center}
 #pause h2{margin:0;font:40px/1 "Caveat Brush",cursive;color:var(--accent)}
 #pause p{margin:0;color:var(--soft);font-size:14px}
+#confetti{position:fixed;inset:0;width:100%;height:100%;z-index:7;pointer-events:none}
 </style>
 
 <header>
@@ -169,7 +170,7 @@ a.badge30:hover,a.coffee:hover{filter:brightness(1.05)}
 <div id="barwrap"><div id="bar"></div></div>
 <div id="timeRow"><span id="timeText">50</span><span id="potential"></span></div>
 <div id="prompt"></div>
-<div id="stage"><canvas id="cv"></canvas><div id="toast" role="status" aria-live="polite"></div><div id="overlay"></div></div>
+<div id="stage"><canvas id="cv"></canvas><div id="toast" role="status" aria-live="polite"></div><div id="overlay"></div></div><canvas id="confetti" aria-hidden="true"></canvas>
 <div id="bubble"></div>
 <div id="controls"></div>
 <div id="feed"></div>
@@ -645,6 +646,24 @@ function frame(now){
   else computerTick(now);
   if(T.remain<=0)endTurn(false,'time');
 }
+/* ---------- Confetti on correct guesses ---------- */
+const confetti=(()=>{const c=document.getElementById('confetti'),x=c.getContext('2d');let P=[],raf=0,W=0,H=0;
+  function size(){const d=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);}
+  function tick(){x.clearRect(0,0,W,H);const cs=getComputedStyle(document.documentElement),ink=cs.getPropertyValue('--ink').trim()||'#22304f';
+    P=P.filter(p=>p.y<H+40&&p.life>0);
+    for(const p of P){p.vy+=.32;p.vx*=.985;p.vy*=.985;p.x+=p.vx+Math.sin(p.t)*.6;p.y+=p.vy;p.t+=p.sp;p.r+=p.vr;p.life--;
+      x.save();x.translate(p.x,p.y);x.rotate(p.r);x.scale(1,Math.cos(p.t));x.fillStyle=p.c;x.strokeStyle=ink;x.lineWidth=1.5;
+      if(p.round){x.beginPath();x.arc(0,0,p.w/2,0,7);x.fill();x.stroke();}else{x.fillRect(-p.w/2,-p.h/2,p.w,p.h);x.strokeRect(-p.w/2,-p.h/2,p.w,p.h);}
+      x.restore();}
+    if(P.length)raf=requestAnimationFrame(tick);else{raf=0;x.clearRect(0,0,W,H);}}
+  return function burst(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;size();
+    const cs=getComputedStyle(document.documentElement),cols=['--accent','--ok','--warn'].map(v=>cs.getPropertyValue(v).trim()).filter(Boolean).concat('#ffd84d','#4d8dff');
+    const n=W<700?90:140;
+    for(const side of [0,1])for(let i=0;i<n/2;i++){const a=Math.PI*(.2+Math.random()*.25),sp=12+Math.random()*9;
+      P.push({x:side?W+10:-10,y:H*.65,vx:(side?-1:1)*Math.cos(a)*sp,vy:-Math.sin(a)*sp-3,
+        w:7+Math.random()*7,h:4+Math.random()*5,round:Math.random()<.25,c:cols[Math.random()*cols.length|0],
+        r:Math.random()*6,vr:(Math.random()-.5)*.3,t:Math.random()*6,sp:.08+Math.random()*.12,life:240});}
+    if(!raf)raf=requestAnimationFrame(tick);};})();
 function pointsFor(rem){return Math.round(50+950*rem/TOTAL_MS);}
 function endTurn(success,why){hideToast();
   if(!T||T.state!=='play')return;
@@ -653,7 +672,7 @@ function endTurn(success,why){hideToast();
   const pts=success?pointsFor(T.remain):0;G.score+=pts;$('#sc').textContent=G.score;
   G.results.push({word:T.word.w,kind:T.kind,ok:success,pts,secs});
   renderPrompt();redraw();$('#bubble').innerHTML='';
-  success?sfx.ok():(why==='time'?sfx.end():sfx.bad());
+  success?(sfx.ok(),confetti()):(why==='time'?sfx.end():sfx.bad());
   const last=G.i>=ROUNDS-1;
   let head,sub;
   if(T.kind==='guess'){head=success?'You got it!':(why==='time'?'Time\'s up!':'Skipped');sub=success?'Solved in '+secs+'s.':'';}
