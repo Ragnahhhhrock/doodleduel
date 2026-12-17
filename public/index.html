@@ -161,6 +161,15 @@ a.badge30:hover,a.coffee:hover{filter:brightness(1.05)}
 #pause h2{margin:0;font:40px/1 "Caveat Brush",cursive;color:var(--accent)}
 #pause p{margin:0;color:var(--soft);font-size:14px}
 #confetti{position:fixed;inset:0;width:100%;height:100%;z-index:7;pointer-events:none}
+#yay{position:fixed;left:50%;top:30%;z-index:8;pointer-events:none;display:flex;gap:.02em;font:clamp(84px,24vw,170px)/1 "Caveat Brush",cursive;opacity:0;transform:translate(-50%,-50%)}
+#yay span{display:inline-block;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:5px 5px 0 var(--ink)}
+#yay span:nth-child(1){color:var(--accent);--r:-12deg}#yay span:nth-child(2){color:var(--warn);--r:6deg}#yay span:nth-child(3){color:var(--ok);--r:-5deg}#yay span:nth-child(4){color:#4d8dff;--r:14deg}
+#yay.on{opacity:1}
+#yay.on span{animation:yayPop .5s cubic-bezier(.2,1.6,.4,1) both,yayBob .6s ease-in-out .5s 2 alternate;transform:rotate(var(--r))}
+#yay.on span:nth-child(2){animation-delay:.06s,.56s}#yay.on span:nth-child(3){animation-delay:.12s,.62s}#yay.on span:nth-child(4){animation-delay:.18s,.68s}
+#yay.out{opacity:0;transition:opacity .35s}
+@keyframes yayPop{0%{transform:scale(0) rotate(-40deg)}100%{transform:scale(1) rotate(var(--r))}}
+@keyframes yayBob{to{transform:translateY(-10px) rotate(calc(var(--r)*-1))}}
 </style>
 
 <header>
@@ -170,7 +179,7 @@ a.badge30:hover,a.coffee:hover{filter:brightness(1.05)}
 <div id="barwrap"><div id="bar"></div></div>
 <div id="timeRow"><span id="timeText">50</span><span id="potential"></span></div>
 <div id="prompt"></div>
-<div id="stage"><canvas id="cv"></canvas><div id="toast" role="status" aria-live="polite"></div><div id="overlay"></div></div><canvas id="confetti" aria-hidden="true"></canvas>
+<div id="stage"><canvas id="cv"></canvas><div id="toast" role="status" aria-live="polite"></div><div id="overlay"></div></div><canvas id="confetti" aria-hidden="true"></canvas><div id="yay" aria-hidden="true"><span>Y</span><span>A</span><span>Y</span><span>!</span></div>
 <div id="bubble"></div>
 <div id="controls"></div>
 <div id="feed"></div>
@@ -664,6 +673,12 @@ const confetti=(()=>{const c=document.getElementById('confetti'),x=c.getContext(
         w:7+Math.random()*7,h:4+Math.random()*5,round:Math.random()<.25,c:cols[Math.random()*cols.length|0],
         r:Math.random()*6,vr:(Math.random()-.5)*.3,t:Math.random()*6,sp:.08+Math.random()*.12,life:240});}
     if(!raf)raf=requestAnimationFrame(tick);};})();
+/* ---------- YAY! crowd + word ---------- */
+let yayBuf=null,yayLoading=null,yayT=0;
+function loadYay(){if(yayBuf||yayLoading)return yayLoading;try{const a=ac();yayLoading=fetch('/yay.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>a.decodeAudioData(b,ok,no))).then(b=>{yayBuf=b;}).catch(()=>{yayLoading=null;});}catch(e){}return yayLoading;}
+function playYay(){if(muted)return;const go=()=>{try{const a=ac(),s=a.createBufferSource(),g=a.createGain();g.gain.value=.9;s.buffer=yayBuf;s.connect(g);g.connect(a.destination);s.start();}catch(e){}};if(yayBuf)go();else{const p=loadYay();if(p)p.then(()=>{if(yayBuf)go();});}}
+function celebrate(){confetti();playYay();const y=$('#yay');clearTimeout(yayT);y.classList.remove('on','out');void y.offsetWidth;y.classList.add('on');
+  yayT=setTimeout(()=>{y.classList.add('out');yayT=setTimeout(()=>y.classList.remove('on','out'),400);},1700);}
 function pointsFor(rem){return Math.round(50+950*rem/TOTAL_MS);}
 function endTurn(success,why){hideToast();
   if(!T||T.state!=='play')return;
@@ -672,7 +687,7 @@ function endTurn(success,why){hideToast();
   const pts=success?pointsFor(T.remain):0;G.score+=pts;$('#sc').textContent=G.score;
   G.results.push({word:T.word.w,kind:T.kind,ok:success,pts,secs});
   renderPrompt();redraw();$('#bubble').innerHTML='';
-  success?(sfx.ok(),confetti()):(why==='time'?sfx.end():sfx.bad());
+  success?(sfx.ok(),celebrate()):(why==='time'?sfx.end():sfx.bad());
   const last=G.i>=ROUNDS-1;
   let head,sub;
   if(T.kind==='guess'){head=success?'You got it!':(why==='time'?'Time\'s up!':'Skipped');sub=success?'Solved in '+secs+'s.':'';}
@@ -765,7 +780,7 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&inGame()){e.preventDe
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&T&&T.state==='play')pause();});
 function showBest(){try{const b=+localStorage.getItem('doodleduel-best')||0;$('#bestLine').textContent=b?'Best score: '+b:'';}catch(e){}}
 
-$('#startBtn').onclick=()=>{try{ac();}catch(e){}sfx.go();newGame();lastSide=0;layout();};
+$('#startBtn').onclick=()=>{try{ac();loadYay();}catch(e){}sfx.go();newGame();lastSide=0;layout();};
 $('#againBtn').onclick=()=>{sfx.go();newGame();lastSide=0;layout();};
 $('#menuBtn').onclick=()=>{$('#final').classList.remove('on');T=null;redraw();showBest();loadScores();$('#menu').classList.add('on');};
 showBest();loadScores();
